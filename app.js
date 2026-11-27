@@ -7,12 +7,12 @@ import {
   onSnapshot
 } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
-// Configuração do projeto Firebase (irmaos-dovakins)
+// Configuração do projeto Firebase (irmaos-dovahkins)
 const firebaseConfig = {
-  apiKey: "AIzaSyBrjONccGOeQ28JP5fmLkd4yI7sSWEUAv4",
-  authDomain: "irmaos-dovakins.firebaseapp.com",
-  projectId: "irmaos-dovakins",
-  storageBucket: "irmaos-dovakins.firebasestorage.app",
+  apiKey: "AIzaSyBrjONCcGOeQ28JP5fmLkd4yI7sSWEUAv4",
+  authDomain: "irmaos-dovahkins.firebaseapp.com",
+  projectId: "irmaos-dovahkins",
+  storageBucket: "irmaos-dovahkins.firebasestorage.app",
   messagingSenderId: "634987461665",
   appId: "1:634987461665:web:8df3befc7fa9205aadb760",
   measurementId: "G-2ZRS44E7NL"
