@@ -1,0 +1,113 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Project: irmaos-dovahkins | Database: (default)
+// App: "Mesa de criação" (2-person shared game dev workspace)
+//
+// Collection: mesas
+// Document ID: a09d1c0617fd0ec735cea350467c3ff28c9a7c7acbd2bda57076cca0d1c96c5e
+//   (Single allowed document ID derived from the shared SHA-256 PIN hash)
+// Fields (top-level ONLY):
+//   - version: string (required, 1..20 chars) - Workspace schema version (e.g., "2.0")
+//   - updatedAt: string (required, 1..64 chars) - Human-readable last save timestamp
+//   - projects: list (required, 0..50 elements) - List of project maps (checklist,
+//       references, ideas, worldbuilding, mechanics, gallery, etc.)
+//
+// ===============================================================
+// SECURITY TRADE-OFF NOTE (Capability-URL / Secret Doc ID vs. Firebase Auth)
+// ===============================================================
+// This app currently runs as a static GitHub Pages site with NO Firebase
+// Authentication (request.auth == null). Access is gated by knowing the single
+// allowed document ID (SHA-256 PIN hash).
+//
+// Trade-offs to keep in mind:
+//   1. Because EXPECTED_PIN_HASH is embedded in client-side app.js, anyone who
+//      reads the public JS bundle, GitHub repo, or browser network traffic can
+//      discover the document ID and perform get/create/update on that document.
+//   2. These rules still harden the database by:
+//      - Denying all other collections, subcollections, and document IDs.
+//      - Blocking collection enumeration (list) and deletion (delete).
+//      - Enforcing a strict top-level schema, types, and size bounds on create & update.
+//   3. Because Firestore Rules CEL cannot iterate arbitrary nested map arrays,
+//      deep fields inside `projects` are bounded only by Firestore's 1 MiB
+//      document size limit.
+//   4. Recommended hardening path: enable Firebase Authentication (e.g., Google
+//      or Email/Password sign-in restricted to Gabriel's and Jeferson's UIDs)
+//      and/or Firebase App Check, then require `isAuthenticated()` here.
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Validate required top-level fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate document contains only allowed top-level fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate string type and length bounds
+    function isValidString(value, minLen, maxLen) {
+      return value is string &&
+        value.size() >= minLen &&
+        value.size() <= maxLen;
+    }
+
+    // Validate list type and max element count
+    function isValidList(listData, maxSize) {
+      return listData is list && listData.size() <= maxSize;
+    }
+
+    // Restrict access strictly to the single shared workspace document ID
+    function isAllowedMesaId(mesaId) {
+      return mesaId == 'a09d1c0617fd0ec735cea350467c3ff28c9a7c7acbd2bda57076cca0d1c96c5e';
+    }
+
+    // ===============================================================
+    // Domain Validators (Called in BOTH create and update)
+    // ===============================================================
+
+    function isValidMesaWorkspace(data) {
+      return hasOnlyAllowedFields(['version', 'updatedAt', 'projects']) &&
+        hasRequiredFields(['version', 'updatedAt', 'projects']) &&
+        isValidString(data.version, 1, 20) &&
+        isValidString(data.updatedAt, 1, 64) &&
+        isValidList(data.projects, 50) &&
+        (data.projects.size() == 0 || data.projects[0] is map);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /mesas/{mesaId} {
+      // Explicitly disallow collection listing and document deletion
+      allow list, delete: if false;
+
+      // Allow single-document reads (getDoc / onSnapshot) ONLY for the exact workspace ID
+      allow get: if isAllowedMesaId(mesaId);
+
+      // Allow create and update ONLY for the exact workspace ID with strict payload validation
+      allow create: if isAllowedMesaId(mesaId) && isValidMesaWorkspace(request.resource.data);
+      allow update: if isAllowedMesaId(mesaId) && isValidMesaWorkspace(request.resource.data);
+    }
+
+    // ===============================================================
+    // Default Deny All (catch-all for all other collections & subcollections)
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
